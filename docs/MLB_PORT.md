@@ -193,6 +193,10 @@ come from the player's `sce_sys/` at run time.
   on the stack (the first 60 writes). `BB_CAPTURE_FLIPS=N` makes an F10 capture
   (`BB_TEXTURE_DUMP=1`) span N flips instead of 4, to record something that happens once.
 
+- `BB_LOG_BUFFER=1`: stdout and stderr are block-buffered and flushed twenty times a second,
+  for timing runs whose output goes through a slow redirect (one write per line can cost
+  about 10 ms and hold the frame rate down). Off by default.
+
 - `python tools/import_gap.py aerolib.inl GAME_DIR` lists the game's system imports that the
   runtime does not provide (a static check: a provided function may still be a simple stub).
   `aerolib.inl` is `src/core/aerolib/aerolib.inl` from shadPS4.

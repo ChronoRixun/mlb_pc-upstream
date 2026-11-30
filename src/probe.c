@@ -1440,8 +1440,34 @@ void runtime_restart(void) {
 #endif
 }
 
+/* BB_LOG_BUFFER=1 (measurement runs): stdout and stderr are block-buffered and a thread
+ * flushes them twenty times a second. Unbuffered, every printed line is one write to the log
+ * sink, and a slow sink (a redirect through a script host took about 10 ms a line) stalls the
+ * thread that prints; with a line per frame (frame-time logging) the log alone can hold the
+ * game near 30 FPS. Off by default: a crash may then lose the last 50 ms of output. */
+static void *log_flusher(void *unused) {
+    (void)unused;
+    for (;;) {
+#ifdef _WIN32
+        Sleep(50);
+#else
+        struct timespec t = {0, 50000000}; nanosleep(&t, NULL);
+#endif
+        fflush(stdout); fflush(stderr);
+    }
+    return NULL;
+}
+
 int main(int argc, char **argv) {
-    setvbuf(stdout, NULL, _IONBF, 0);
+    const char *log_buffer = getenv("BB_LOG_BUFFER");
+    if (log_buffer && log_buffer[0] == '1') {
+        static pthread_t flusher;
+        setvbuf(stdout, NULL, _IOFBF, 1 << 18);
+        setvbuf(stderr, NULL, _IOFBF, 1 << 18);
+        pthread_create(&flusher, NULL, log_flusher, NULL);
+    } else {
+        setvbuf(stdout, NULL, _IONBF, 0);
+    }
 #ifndef _WIN32
     /* Keep host heap objects handed to the guest (thread handles, TLS) in the
        non-PIE brk heap, i.e. below 1 TiB: the guest packs pointers into 40 bits. */
