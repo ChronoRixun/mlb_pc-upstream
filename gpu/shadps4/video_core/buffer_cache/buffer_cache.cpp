@@ -1957,8 +1957,7 @@ bool BufferCache::SynchronizeMemoryFromImage(const Buffer* arena, VAddr device_a
         return false;
     }
     auto& tile_manager = texture_cache.GetTileManager();
-    tile_manager.TileImage(image, buffer_copies, arena, arena_offset);
-    return true;
+    return tile_manager.TileImage(image, buffer_copies, arena, arena_offset);
 }
 
 void BufferCache::DumpArenas() const {
