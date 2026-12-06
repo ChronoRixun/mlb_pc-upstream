@@ -593,7 +593,7 @@ void Scheduler::SubmitExecution(SubmitInfo& info) {
     auto submit_result = instance.GetGraphicsQueue().submit(submit_info, info.fence);
     if (submit_result == vk::Result::eErrorDeviceLost) {
         std::printf("Device lost during submit\n");
-        DeviceLost(instance.GetDevice());
+        DeviceLost(instance.GetDevice(), "vkQueueSubmit");
     }
 
     work_semaphore.Refresh();
