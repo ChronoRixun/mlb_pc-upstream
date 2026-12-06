@@ -184,6 +184,7 @@ void SceneTargets::UpscaleColors(bool sharpen, float rcas_attenuation) {
         const vk::Image dst = original->GetImage();
         auto* pass = fsr.get();
         const vk::Extent2D out{native.width, native.height};
+        scheduler.InvalidateGuestBindings(); // the pass binds its own compute pipelines
         scheduler.Record([=](vk::CommandBuffer cmd) {
             HostPasses::FsrPass::Settings settings{};
             settings.enable = true;
@@ -355,6 +356,7 @@ void SceneTargets::Resample(vk::Image src, vk::Image dst, const VideoCore::Image
     });
     const auto pipeline = ResamplePipeline(format, stencil);
     const auto layout = *resample_layout;
+    scheduler.InvalidateGuestBindings();
     scheduler.Record([=](vk::CommandBuffer cmd) {
         const vk::RenderingAttachmentInfo attachment{
             .imageView = target_view,
