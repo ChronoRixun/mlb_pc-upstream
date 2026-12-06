@@ -72,6 +72,8 @@ enum : std::uint64_t {
     SceneMipBias = 1ull << 57, ///< negative LOD bias of G-buffer samplers at reduced scene sizes
     /// One upscaler frame start per frame (Uncharted draws twice into its display buffer).
     OneFrameStart = 1ull << 59,
+    /// Constant-ring copies of a guest buffer bound again when the guest bytes are unchanged.
+    RingMemo = 1ull << 58,
     /// BufferCache: a GPU write of the range and tick last inserted is not inserted again.
     WrittenRangeMemo = 1ull << 60,
     /// BufferCache::ObtainBuffer results reused within a tick while no guest write happened.
