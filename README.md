@@ -3,7 +3,7 @@
 Contributions staged for [victorgbd/mlb_pc](https://github.com/victorgbd/mlb_pc).
 
 This fork holds engine changes from our MLB The Show 24 port, each on its own branch so it can be offered
-back as a focused pull request. We've reached out to the developer about them.
+back as a focused pull request. We've reached out to the developer about them. (Victor, I reached out on Reddit chat)
 
 To see what these changes do in practice, see [ChronoRixun/show24-pc](https://github.com/ChronoRixun/show24-pc),
 our port based on mlb_pc, with a local Diamond Dynasty server and releases for the show-pc launcher.
