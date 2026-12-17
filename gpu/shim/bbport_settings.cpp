@@ -68,6 +68,8 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         v.model_lod = std::clamp(i, -2, 2);
     } else if (key == "live_resolution") {
         v.live_resolution = value == "auto" ? -1 : std::clamp(i, 0, 1);
+    } else if (key == "accumulate_runs") {
+        v.accumulate_runs = value == "1" ? 1 : value == "0" ? 0 : -1;
     } else if (key == "output_res") {
         for (int r = 0; r < OutputCount; ++r) {
             if (value == std::to_string(OutputWidths[r]) + "x" + std::to_string(OutputHeights[r])) {
@@ -95,6 +97,7 @@ void Load() {
     for (int e = 0; e < EffectCount; ++e) {
         v.effects[e] = Effects[e].default_on;
     }
+    v.accumulate_runs = -1;
     if (FILE* file = std::fopen(Path(), "r")) {
         char line[256];
         while (std::fgets(line, sizeof(line), file)) {
@@ -136,6 +139,7 @@ void Load() {
     }
     v.startup_model_lod = v.model_lod;
     v.startup_output_res = v.output_res;
+    v.startup_accumulate_runs = v.accumulate_runs;
     v.startup_live_resolution = v.live_resolution;
 }
 
@@ -199,6 +203,18 @@ bool ResolutionNeedsRestart() {
          (v.upscaler == UpscalerTaa) != (v.startup_upscaler == UpscalerTaa));
 }
 
+AccumulateDecision ResolveAccumulateRuns(unsigned vendor, int ini, std::string_view env) {
+    // Keep temporary environment overrides out of the file when the menu saves.
+    if (env == "1" || env == "0") {
+        return {env == "1", "BB_ACCUMULATE_RUNS"};
+    }
+    if (ini == 1 || ini == 0) {
+        return {ini == 1, "bbport.ini"};
+    }
+    constexpr unsigned Nvidia = 0x10de;
+    return {vendor == Nvidia, "default"};
+}
+
 void Save() {
     const auto& v = Get();
     FILE* file = std::fopen(Path(), "w");
@@ -217,6 +233,8 @@ void Save() {
                  v.reactive_scale.load(), v.reactive_threshold.load(), v.reactive_max.load(),
                  v.debug_view.load(), int(v.show_fps.load()),
                  int(v.fsr4_auto_exposure.load()), int(v.fsr4_invert_jitter.load()));
+    const int runs = v.accumulate_runs;
+    std::fprintf(file, "accumulate_runs=%s\n", runs == 1 ? "1" : runs == 0 ? "0" : "auto");
     // Read by patches.py at start.
     for (int e = 0; e < EffectCount; ++e) {
         std::fprintf(file, "%s=%d\n", Effects[e].key, int(v.effects[e].load()));
