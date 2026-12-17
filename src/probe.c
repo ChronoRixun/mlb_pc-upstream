@@ -14,6 +14,7 @@
 #include "red_zone.h"
 #endif
 #include "cpu_patch.h"
+#include "runtime_rtts_guard.h"
 #if !defined(__x86_64__) || !defined(__GNUC__)
 #error This prototype requires x86-64 GCC or Clang (including MinGW).
 #endif
@@ -1492,6 +1493,7 @@ int main(int argc, char **argv) {
         }
         runtime_content_configure(values);
     }
+    char app_serial[16]="", app_version[16]="";
     if (app0) {
         runtime_file_configure(app0, user_dir ? user_dir : "user");
 #ifdef _WIN32
@@ -1501,11 +1503,11 @@ int main(int argc, char **argv) {
         snprintf(sfo,sizeof(sfo),"%s/sce_sys/param.sfo",app0);
         if (sfo_value(sfo,"INSTALL_DIR_SAVEDATA",id,sizeof(id),NULL) || sfo_value(sfo,"TITLE_ID",id,sizeof(id),NULL))
             runtime_savedata_configure(id);
-        char serial[16]="", title[128]="", version[16]="";
-        sfo_value(sfo,"TITLE_ID",serial,sizeof(serial),NULL);
+        char title[128]="";
+        sfo_value(sfo,"TITLE_ID",app_serial,sizeof(app_serial),NULL);
         sfo_value(sfo,"TITLE",title,sizeof(title),NULL);
-        sfo_value(sfo,"APP_VER",version,sizeof(version),NULL);
-        bbnet_configure(app0,serial,title,version);
+        sfo_value(sfo,"APP_VER",app_version,sizeof(app_version),NULL);
+        bbnet_configure(app0,app_serial,title,app_version);
     }
     if (trophy_dir) runtime_trophy_configure(trophy_dir);
     bbgpu_register_kernel();
@@ -1696,6 +1698,7 @@ int main(int argc, char **argv) {
         memcpy(image + relocs[i].target, &value, 8);
     }
     if (patch_file) apply_patches(patch_file, segments, ns, relocs, nr);
+    runtime_rtts_guard(image, size, app_serial, app_version, app0);
     install_guest_hooks(segments, ns);
     {
         uint64_t image_end=0;
