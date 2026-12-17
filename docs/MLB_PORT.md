@@ -265,6 +265,18 @@ them.
 - `BB_AUDIO3D_OBJECTS=0`: objects dropped as before. `BB_AUDIO_TRACE=1` also sums what the objects
   carry every 5 seconds.
 
+## Invisible jerseys (GPU-written BC7, issue #11)
+
+An RTX 5060 Laptop showed players without torsos (caps, sleeves, gloves and pants drawn) with
+`Image overlap resolve failed: cached ... 2048x1024x1 Bc7SrgbBlock mips 1 ...; wanted ...
+Bc7UnormBlock mips 11` in the log. MLB compresses uniforms to BC7 on the GPU (an
+R32G32B32A32Uint image, one texel per block, re-made as BC7), then reads the same memory with the
+whole mip chain. When the image found had fewer mips than asked for, FindImage freed it and made
+a new one from guest memory, which never held what the GPU wrote. `FindImage` now expands a
+GPU-modified image at the same address, size and format class instead (`Texture cache:
+GPU-written ... kept, expanded to ...`), like the ResolveOverlap rule for the hair colour map.
+Not seen on the GTX 1650 (D-backs at Rangers); unconfirmed on the reporter's GPU.
+
 ## GPUs without per-vertex attributes (GTX 10xx, issues #7 and #9)
 
 On NVIDIA Pascal (no `VK_KHR_fragment_shader_barycentric`, no AMD explicit vertex parameter) the
