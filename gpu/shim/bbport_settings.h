@@ -6,6 +6,7 @@
 #pragma once
 
 #include <atomic>
+#include <string_view>
 
 namespace BbSettings {
 
@@ -19,6 +20,17 @@ enum Preset : int { NativeAA = 0, Quality, Balanced, Performance, UltraPerforman
 /// Frame generation (vk_frame_generation.h): frames generated between two of the game's.
 enum FrameGen : int { FrameGenOff = 0, FrameGenFsr3 = 1, FrameGenDlss = 2, FrameGenCount };
 enum DebugView : int { DebugNone = 0, DebugReactive = 1, DebugMotion = 2, DebugViewCount };
+
+/// Concrete modes double as bits in the surface's supported set. Immediate is env-only.
+enum PresentMode : unsigned {
+    PresentAuto = 0, PresentMailbox = 1, PresentFifo = 2, PresentFifoRelaxed = 4, PresentImmediate = 8
+};
+struct PresentDecision {
+    PresentMode requested;
+    PresentMode selected;
+    const char* source;
+};
+PresentDecision ResolvePresentMode(std::string_view env, PresentMode ini, unsigned supported);
 
 /// Game effects switched by the community patches at start (patches.py EFFECTS): ini key,
 /// menu label, default (the game's own behaviour).
@@ -77,6 +89,7 @@ struct Values {
     std::atomic<bool> effects[EffectCount]{};
     std::atomic<int> model_lod{0}; ///< -2 highest .. 2 lowest, 0 the game's
     std::atomic<int> output_res{OutputDefault}; ///< index into OutputWidths
+    std::atomic<PresentMode> present_mode{PresentAuto};
     /// Live resolution and preset changes (run.sh): 0 off by default (startup patch, fastest
     /// on the Steam Deck and older GPUs), -1 auto (strong discrete GPUs), 1 on. On restart.
     std::atomic<int> live_resolution{0};
@@ -97,6 +110,7 @@ struct Values {
     std::atomic<const char*> frame_gen_problem{nullptr};
 
     /// Startup settings for the explicit BB_RENDER_RES compatibility patch only.
+    PresentMode startup_present_mode = PresentAuto;
     int startup_preset = NativeAA;
     int startup_upscaler = UpscalerFsr3;
     bool startup_object_motion = true;

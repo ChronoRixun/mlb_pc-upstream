@@ -323,6 +323,11 @@ target_link_libraries(camera-motion-test PRIVATE bbgpu)
 add_dependencies(camera-motion-test host_shaders)
 
 # bbport: FSR 4 benchmark outside the game (tools/fsr4_bench.cpp): ninja -C out/gpu fsr4-bench.
+add_executable(present-mode-test EXCLUDE_FROM_ALL ../tests/test_present_mode.cpp
+    shim/bbport_settings.cpp)
+target_include_directories(present-mode-test PRIVATE shim)
+target_compile_options(present-mode-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+
 add_executable(upscaler-support-test EXCLUDE_FROM_ALL ../tests/test_upscaler_support.cpp
     shim/bbport_settings.cpp)
 target_include_directories(upscaler-support-test PRIVATE shim)

@@ -17,6 +17,17 @@ const char* Path() {
     return env && env[0] ? env : "bbport.ini";
 }
 
+constexpr struct {
+    PresentMode mode;
+    const char* key;
+    const char* env;
+} PresentModes[] = {
+    {PresentMailbox, "mailbox", "Mailbox"},
+    {PresentFifo, "fifo", "Fifo"},
+    {PresentFifoRelaxed, "fifo_relaxed", "FifoRelaxed"},
+    {PresentImmediate, nullptr, "Immediate"},
+};
+
 float Clamp(float v, float lo, float hi) {
     return std::clamp(v, lo, hi);
 }
@@ -28,6 +39,14 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         for (int u = 0; u < UpscalerCount; ++u) {
             if (value == UpscalerName(u)) {
                 v.upscaler = u;
+            }
+        }
+    } else if (key == "present_mode") {
+        v.present_mode = PresentAuto;
+        for (const auto& mode : PresentModes) {
+            if (mode.key && value == mode.key) {
+                v.present_mode = mode.mode;
+                break;
             }
         }
     } else if (key == "frame_gen") {
@@ -92,6 +111,7 @@ Values& Get() {
 
 void Load() {
     auto& v = Get();
+    v.present_mode = PresentAuto;
     for (int e = 0; e < EffectCount; ++e) {
         v.effects[e] = Effects[e].default_on;
     }
@@ -128,6 +148,7 @@ void Load() {
             Set(v, key, value);
         }
     }
+    v.startup_present_mode = v.present_mode;
     v.startup_preset = v.preset;
     v.startup_upscaler = v.upscaler;
     v.startup_object_motion = v.object_motion;
@@ -221,6 +242,15 @@ void Save() {
     for (int e = 0; e < EffectCount; ++e) {
         std::fprintf(file, "%s=%d\n", Effects[e].key, int(v.effects[e].load()));
     }
+    const auto present = v.present_mode.load();
+    const char* present_key = "auto";
+    for (const auto& mode : PresentModes) {
+        if (mode.key && mode.mode == present) {
+            present_key = mode.key;
+            break;
+        }
+    }
+    std::fprintf(file, "present_mode=%s\n", present_key);
     std::fprintf(file, "model_lod=%d\noutput_res=%dx%d\n", v.model_lod.load(),
                  OutputWidths[v.output_res], OutputHeights[v.output_res]);
     std::fprintf(file, "frame_gen=%s\nframe_gen_multiplier=%d\n", FrameGenName(v.frame_gen),
@@ -229,6 +259,25 @@ void Save() {
     std::fprintf(file, "live_resolution=%s\n", v.live_resolution < 0 ? "auto"
                                                   : v.live_resolution ? "1" : "0");
     std::fclose(file);
+}
+
+PresentDecision ResolvePresentMode(std::string_view env, PresentMode ini, unsigned supported) {
+    PresentMode requested = ini == PresentAuto ? PresentMailbox : ini;
+    const char* source = ini == PresentAuto ? "default" : "bbport.ini";
+    for (const auto& mode : PresentModes) {
+        if (env == mode.env) {
+            requested = mode.mode;
+            source = "BB_PRESENT_MODE";
+            break;
+        }
+    }
+    // An unavailable explicit request follows the automatic order. Vulkan guarantees FIFO.
+    for (auto mode : {requested, PresentMailbox, PresentFifoRelaxed}) {
+        if (supported & mode) {
+            return {requested, mode, source};
+        }
+    }
+    return {requested, PresentFifo, source};
 }
 
 float PresetScale(int preset) {
