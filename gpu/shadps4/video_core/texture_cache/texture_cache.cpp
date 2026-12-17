@@ -860,6 +860,30 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt) {
         if (exact_fmt && info.pixel_format != image_resolved.info.pixel_format) {
             // Cannot reuse this image as we need the exact requested format.
             image_id = {};
+        } else if (image_resolved.info.resources < info.resources && view_mip <= 0 &&
+                   view_slice <= 0 && True(image_resolved.flags & ImageFlagBits::GpuModified) &&
+                   image_resolved.info.guest_address == info.guest_address &&
+                   image_resolved.info.type == info.type && image_resolved.info.size == info.size &&
+                   image_resolved.info.num_samples == info.num_samples &&
+                   IsVulkanFormatCompatible(image_resolved.info.pixel_format, info.pixel_format)) {
+            // bbport: the same image asked for with more mips or layers. Freeing it (below)
+            // re-made it from guest memory and lost what the GPU had written there. MLB The
+            // Show 24 compresses uniforms to BC7 on the GPU (2048x1024 Bc7Srgb with 1 mip, then
+            // read as Bc7Unorm with 11): the jerseys were invisible (issue #11). Expanded
+            // instead, which keeps the written mips and uploads the others.
+            static std::atomic<u32> reports{0};
+            if (reports.fetch_add(1, std::memory_order_relaxed) < 30) {
+                std::printf("Texture cache: GPU-written %ux%u %s at 0x%llx (%u mips) kept, "
+                            "expanded to %s with %u mips\n",
+                            image_resolved.info.size.width, image_resolved.info.size.height,
+                            vk::to_string(image_resolved.info.pixel_format).c_str(),
+                            static_cast<unsigned long long>(info.guest_address),
+                            image_resolved.info.resources.levels,
+                            vk::to_string(info.pixel_format).c_str(), info.resources.levels);
+            }
+            image_id = ExpandImage(info, image_id);
+            view_mip = -1;
+            view_slice = -1;
         } else if (image_resolved.info.resources < info.resources) {
             // The image was clearly picked up wrong.
             const ImageInfo& old_info = image_resolved.info;
